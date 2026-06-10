@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Priority Inbox</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #f5f5f5; padding: 24px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 24px; margin-bottom: 16px; }
+    .notif-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px; background: #fff; border-radius: 8px;
+      margin-bottom: 8px; border: 1px solid #e0e0e0;
+    }
+    .badge {
+      padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; text-transform: capitalize;
+    }
+    .badge.placement { background: #e3f2fd; color: #1565c0; }
+    .badge.result { background: #fff3e0; color: #ef6c00; }
+    .badge.event { background: #e8f5e9; color: #2e7d32; }
+    .msg { flex: 1; font-size: 14px; }
+    .time { font-size: 12px; color: #666; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Priority Inbox</h1>
+    <div id="list"></div>
+    <div id="status" style="margin-top:12px;color:#666;font-size:12px;"></div>
+  </div>
+
+  <script>
+    const API_URL = "http://4.224.186.213/evaluation-service/notifications";
+    const TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJNYXBDbGFpbXMiOnsiYXVkIjoiaHR0cDovLzIwLjI0NC41Ni4xNDQvZXZhbHVhdGlvbi1zZXJ2aWNlIiwiZW1haWwiOiJnbWFkaGF2MDI0QGdhbWlsLmNvbSIsImV4cCI6MTc4MTA3NjYzMywiaWF0IjoxNzgxMDc1NzMzLCJpc3MiOiJBZmZvcmQgTWVkaWNhbCBUZWNobm9sb2dpZXMgUHJpdmF0ZSBMaW1pdGVkIiwianRpIjoiM2M0YzQ0MmEtNWFlYi00N2ZiLTkwODctNGVlYTkyYTRjOGJlIiwibG9jYWxlIjoiZW4tSU4iLCJuYW1lIjoibWFkaGF2IGd1cHRhIiwic3ViIjoiMGQ0NGI5ZDMtYTE4Ny00MzViLTk2OTYtODQ5ZTQxNTYzY2E4In0sImVtYWlsIjoiZ21hZGhhdjAyNEBnYW1pbC5jb20iLCJuYW1lIjoibWFkaGF2IGd1cHRhIiwicm9sbE5vIjoiMjMxNTIwMDAxNyIsImFjY2Vzc0NvZGUiOiJSUHNnWXQiLCJjbGllbnRJRCI6IjBkNDRiOWQzLWExODctNDM1Yi05Njk2LTg0OWU0MTU2M2NhOCIsImNsaWVudFNlY3JldCI6IldIbU1ZcFV4WnNOY0RnWHEifQ.6YHDRLnu9W6TwWOQBbKEHtLLaYIuFcf9cHkixhAuUMs";
+    const SAMPLE = [
+      { ID: "146059a8-0486-4a34-9e69-3908a14576bc", Type: "Result", Message: "mid.sem", Timestamp: "2026-04-22 17:51:30" },
+      { ID: "b283218f-ea5a-4b7c-93a9-1f2f2406d048", Type: "Placement", Message: "CSX Corporation Hiring", Timestamp: "2026-04-22 17:51:18" },
+      { ID: "8159b0da-8ad3-4f77-9554-f52fb558e09d", Type: "Event", Message: "farewell", Timestamp: "2026-04-22 17:51:06" },
+      { ID: "8005513a-142b-4bbc-8678-eefec65e1ede", Type: "Result", Message: "mid.sem", Timestamp: "2026-04-22 17:50:54" }
+    ];
+
+    const WEIGHTS = { Placement: 3, Result: 2, Event: 1 };
+
+    function score(n, min, max) {
+      const t = new Date(n.Timestamp).getTime();
+      const range = max - min || 1;
+      return (WEIGHTS[n.Type] || 1) * ((max - t) / range);
+    }
+
+    function render(items) {
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+      const timestamps = items.map(n => new Date(n.Timestamp).getTime());
+      const min = Math.min(...timestamps);
+      const max = Math.max(...timestamps);
+      const top = items
+        .map(n => ({ ...n, score: score(n, min, max) }))
+        .sort((a, b) => b.score - a.score || new Date(b.Timestamp) - new Date(a.Timestamp))
+        .slice(0, 10);
+      top.forEach(n => {
+        const el = document.createElement("div");
+        el.className = "notif-item";
+        el.innerHTML = `<span class="badge ${n.Type.toLowerCase()}">${n.Type}</span><span class="msg">${n.Message}</span><span class="time">${new Date(n.Timestamp).toLocaleString()}</span>`;
+        list.appendChild(el);
+      });
+    }
+
+    fetch(API_URL, {
+      headers: { Authorization: `Bearer ${TOKEN}` }
+    }).then(res => res.json()).then(data => {
+      render(data.notifications || []);
+    }).catch(() => {
+      render(SAMPLE);
+    });
+  </script>
+</body>
+</html>
