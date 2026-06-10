@@ -3,45 +3,84 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Priority Inbox</title>
+  <title>Campus Notifications</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
-    body { margin: 0; background: #f5f5f5; padding: 24px; }
-    .container { max-width: 720px; margin: 0 auto; }
-    h1 { font-size: 24px; margin-bottom: 16px; }
-    .notif-item {
-      display: flex; align-items: center; gap: 12px;
-      padding: 12px 16px; background: #fff; border-radius: 8px;
-      margin-bottom: 8px; border: 1px solid #e0e0e0;
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #1a1a1a; }
+    .app { max-width: 900px; margin: 0 auto; padding: 20px 16px 40px; }
+    header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    h1 { font-size: 22px; margin: 0; }
+    .tabs { display: flex; gap: 8px; }
+    .tab { border: 1px solid #d0d5dd; background: #fff; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; }
+    .tab.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    select, button { font-size: 13px; padding: 8px 10px; border-radius: 8px; border: 1px solid #d0d5dd; background: #fff; }
+    button { cursor: pointer; background: #0f172a; color: #fff; border-color: #0f172a; }
+    button.secondary { background: #fff; color: #0f172a; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: capitalize; min-width: 72px; text-align: center; }
+    .badge.placement { background: #e5f3ff; color: #0052cc; }
+    .badge.result { background: #fff4e5; color: #b34b00; }
+    .badge.event { background: #e6f9ee; color: #006644; }
+    .new-dot { width: 8px; height: 8px; border-radius: 50%; background: #2563eb; display: inline-block; margin-right: 6px; }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .card.unread { border-left: 4px solid #2563eb; }
+    .meta { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+    .title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .msg { font-size: 13px; color: #374151; }
+    .time { font-size: 11px; color: #6b7280; }
+    .empty { text-align: center; color: #6b7280; padding: 24px; font-size: 13px; }
+    .priority-label { font-size: 11px; color: #6b7280; background: #f3f4f6; padding: 3px 8px; border-radius: 6px; }
+    @media (max-width: 640px) {
+      .card { flex-direction: column; align-items: flex-start; }
+      .badge { align-self: flex-start; }
     }
-    .badge {
-      padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; text-transform: capitalize;
-    }
-    .badge.placement { background: #e3f2fd; color: #1565c0; }
-    .badge.result { background: #fff3e0; color: #ef6c00; }
-    .badge.event { background: #e8f5e9; color: #2e7d32; }
-    .msg { flex: 1; font-size: 14px; }
-    .time { font-size: 12px; color: #666; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>Priority Inbox</h1>
-    <div id="list"></div>
-    <div id="status" style="margin-top:12px;color:#666;font-size:12px;"></div>
+  <div class="app">
+    <header>
+      <h1>Campus Notifications</h1>
+      <div class="tabs">
+        <button class="tab active" data-view="all">All</button>
+        <button class="tab" data-view="priority">Priority</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <select id="typeFilter">
+        <option value="all">All Types</option>
+        <option value="Placement">Placement</option>
+        <option value="Result">Result</option>
+        <option value="Event">Event</option>
+      </select>
+      <select id="topN">
+        <option value="5">Top 5</option>
+        <option value="10" selected>Top 10</option>
+        <option value="15">Top 15</option>
+        <option value="20">Top 20</option>
+      </select>
+      <button id="refresh" class="secondary">Refresh</button>
+      <span id="status" style="margin-left:auto;font-size:12px;color:#6b7280;"></span>
+    </div>
+
+    <div id="list" class="list"></div>
   </div>
 
   <script>
     const API_URL = "http://4.224.186.213/evaluation-service/notifications";
-    const TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJNYXBDbGFpbXMiOnsiYXVkIjoiaHR0cDovLzIwLjI0NC41Ni4xNDQvZXZhbHVhdGlvbi1zZXJ2aWNlIiwiZW1haWwiOiJnbWFkaGF2MDI0QGdhbWlsLmNvbSIsImV4cCI6MTc4MTA3NjYzMywiaWF0IjoxNzgxMDc1NzMzLCJpc3MiOiJBZmZvcmQgTWVkaWNhbCBUZWNobm9sb2dpZXMgUHJpdmF0ZSBMaW1pdGVkIiwianRpIjoiM2M0YzQ0MmEtNWFlYi00N2ZiLTkwODctNGVlYTkyYTRjOGJlIiwibG9jYWxlIjoiZW4tSU4iLCJuYW1lIjoibWFkaGF2IGd1cHRhIiwic3ViIjoiMGQ0NGI5ZDMtYTE4Ny00MzViLTk2OTYtODQ5ZTQxNTYzY2E4In0sImVtYWlsIjoiZ21hZGhhdjAyNEBnYW1pbC5jb20iLCJuYW1lIjoibWFkaGF2IGd1cHRhIiwicm9sbE5vIjoiMjMxNTIwMDAxNyIsImFjY2Vzc0NvZGUiOiJSUHNnWXQiLCJjbGllbnRJRCI6IjBkNDRiOWQzLWExODctNDM1Yi05Njk2LTg0OWU0MTU2M2NhOCIsImNsaWVudFNlY3JldCI6IldIbU1ZcFV4WnNOY0RnWHEifQ.6YHDRLnu9W6TwWOQBbKEHtLLaYIuFcf9cHkixhAuUMs";
-    const SAMPLE = [
-      { ID: "146059a8-0486-4a34-9e69-3908a14576bc", Type: "Result", Message: "mid.sem", Timestamp: "2026-04-22 17:51:30" },
-      { ID: "b283218f-ea5a-4b7c-93a9-1f2f2406d048", Type: "Placement", Message: "CSX Corporation Hiring", Timestamp: "2026-04-22 17:51:18" },
-      { ID: "8159b0da-8ad3-4f77-9554-f52fb558e09d", Type: "Event", Message: "farewell", Timestamp: "2026-04-22 17:51:06" },
-      { ID: "8005513a-142b-4bbc-8678-eefec65e1ede", Type: "Result", Message: "mid.sem", Timestamp: "2026-04-22 17:50:54" }
-    ];
-
+    const TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJNYXBDbGFpbXMiOnsiYXVkIjoiaHR0cDovLzIwLjI0NC41Ni4xNDQvZXZhbHVhdGlvbi1zZXJ2aWNlIiwiZW1haWwiOiJnbWFkaGF2MDI0QGdhbWlsLmNvbSIsImV4cCI6MTc4MTA3Nzc1MiwiaWF0IjoxNzgxMDc2ODUyLCJpc3MiOiJBZmZvcmQgTWVkaWNhbCBUZWNobm9sb2dpZXMgUHJpdmF0ZSBMaW1pdGVkIiwianRpIjoiOThiODdkNDgtMzNhMC00ZTlkLTlhNGYtODllN2E1M2M3MmYxIiwibG9jYWxlIjoiZW4tSU4iLCJuYW1lIjoibWFkaGF2IGd1cHRhIiwic3ViIjoiMGQ0NGI5ZDMtYTE4Ny00MzViLTk2OTYtODQ5ZTQxNTYzY2E4In0sImVtYWlsIjoiZ21hZGhhdjAyNEBnYW1pbC5jb20iLCJuYW1lIjoibWFkaGF2IGd1cHRhIiwicm9sbE5vIjoiMjMxNTIwMDAxNyIsImFjY2Vzc0NvZGUiOiJSUHNnWXQiLCJjbGllbnRJRCI6IjBkNDRiOWQzLWExODctNDM1Yi05Njk2LTg0OWU0MTU2M2NhOCIsImNsaWVudFNlY3JldCI6IldIbU1ZcFV4WnNOY0RnWHEifQ.O7HgcTmH-Gy2ugbFqPBboasllsx5BvFPvYxIGdeCoD4";
     const WEIGHTS = { Placement: 3, Result: 2, Event: 1 };
+
+    let allNotifs = [];
+    let viewedIds = new Set(JSON.parse(localStorage.getItem("viewedIds") || "[]"));
+    let currentView = "all";
+    let currentType = "all";
+    let currentTopN = 10;
+
+    function saveViewed() {
+      localStorage.setItem("viewedIds", JSON.stringify([...viewedIds]));
+    }
 
     function score(n, min, max) {
       const t = new Date(n.Timestamp).getTime();
@@ -49,31 +88,115 @@
       return (WEIGHTS[n.Type] || 1) * ((max - t) / range);
     }
 
-    function render(items) {
-      const list = document.getElementById("list");
-      list.innerHTML = "";
-      const timestamps = items.map(n => new Date(n.Timestamp).getTime());
-      const min = Math.min(...timestamps);
-      const max = Math.max(...timestamps);
-      const top = items
-        .map(n => ({ ...n, score: score(n, min, max) }))
-        .sort((a, b) => b.score - a.score || new Date(b.Timestamp) - new Date(a.Timestamp))
-        .slice(0, 10);
-      top.forEach(n => {
-        const el = document.createElement("div");
-        el.className = "notif-item";
-        el.innerHTML = `<span class="badge ${n.Type.toLowerCase()}">${n.Type}</span><span class="msg">${n.Message}</span><span class="time">${new Date(n.Timestamp).toLocaleString()}</span>`;
-        list.appendChild(el);
+    function fetchNotifications() {
+      const url = new URL(API_URL);
+      if (currentType !== "all") url.searchParams.set("notification_type", currentType);
+      url.searchParams.set("limit", "100");
+      url.searchParams.set("page", "1");
+
+      return fetch(url.toString(), {
+        headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }
+      }).then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
       });
     }
 
-    fetch(API_URL, {
-      headers: { Authorization: `Bearer ${TOKEN}` }
-    }).then(res => res.json()).then(data => {
-      render(data.notifications || []);
-    }).catch(() => {
-      render(SAMPLE);
+    function render() {
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+
+      let items = allNotifs;
+      if (currentType !== "all") items = items.filter(n => n.Type === currentType);
+
+      const timestamps = items.map(n => new Date(n.Timestamp).getTime());
+      const min = Math.min(...timestamps);
+      const max = Math.max(...timestamps);
+
+      let display = items;
+      if (currentView === "priority") {
+        display = items
+          .map(n => ({ ...n, score: score(n, min, max) }))
+          .sort((a, b) => b.score - a.score || new Date(b.Timestamp) - new Date(a.Timestamp))
+          .slice(0, currentTopN);
+      }
+
+      if (display.length === 0) {
+        list.innerHTML = `<div class="empty">No notifications found.</div>`;
+        return;
+      }
+
+      display.forEach(n => {
+        const unread = !viewedIds.has(n.ID);
+        const el = document.createElement("div");
+        el.className = `card${unread ? " unread" : ""}`;
+        el.innerHTML = `
+          <span class="badge ${n.Type.toLowerCase()}">${n.Type}</span>
+          <div class="meta">
+            <div class="title">
+              ${unread ? '<span class="new-dot"></span>' : ''}
+              <span>${escapeHtml(n.Message)}</span>
+              ${currentView === "priority" ? `<span class="priority-label">priority</span>` : ''}
+            </div>
+            <div class="time">${new Date(n.Timestamp).toLocaleString()}</div>
+          </div>
+        `;
+        el.addEventListener("click", () => {
+          viewedIds.add(n.ID);
+          saveViewed();
+          el.classList.remove("unread");
+          const dot = el.querySelector(".new-dot");
+          if (dot) dot.remove();
+        });
+        list.appendChild(el);
+      });
+
+      document.getElementById("status").textContent = `${display.length} shown · ${allNotifs.length} total`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+    }
+
+    async function load() {
+      document.getElementById("status").textContent = "Loading…";
+      try {
+        const data = await fetchNotifications();
+        allNotifs = data.notifications || [];
+        render();
+      } catch (err) {
+        document.getElementById("list").innerHTML = `<div class="empty">Failed to load notifications. ${err.message}</div>`;
+        document.getElementById("status").textContent = "Error";
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentView = btn.dataset.view;
+        render();
+      });
     });
+
+    document.getElementById("typeFilter").addEventListener("change", e => {
+      currentType = e.target.value;
+      render();
+    });
+
+    document.getElementById("topN").addEventListener("change", e => {
+      currentTopN = parseInt(e.target.value, 10);
+      if (currentView !== "priority") {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelector('[data-view="priority"]').classList.add("active");
+        currentView = "priority";
+      }
+      render();
+    });
+
+    document.getElementById("refresh").addEventListener("click", load);
+
+    load();
   </script>
 </body>
 </html>
