@@ -89,12 +89,7 @@
     }
 
     function fetchNotifications() {
-      const url = new URL(API_URL);
-      if (currentType !== "all") url.searchParams.set("notification_type", currentType);
-      url.searchParams.set("limit", "100");
-      url.searchParams.set("page", "1");
-
-      return fetch(url.toString(), {
+      return fetch(API_URL, {
         headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }
       }).then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -151,7 +146,7 @@
         list.appendChild(el);
       });
 
-      document.getElementById("status").textContent = `${display.length} shown · ${allNotifs.length} total`;
+      document.getElementById("status").textContent = `$      {allNotifs.length} total · filtered client-side`;
     }
 
     function escapeHtml(str) {
